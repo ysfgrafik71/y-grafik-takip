@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="auto">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="Y Grafik kişisel iş takibi, günlük Görsel/Video paylaşım ve aylık ödeme yönetim uygulaması." />
+
+  <!-- Apple iOS / macOS PWA Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Y Grafik" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#F4F4F6" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0B0B0D" media="(prefers-color-scheme: dark)" />
+  <meta name="format-detection" content="telephone=no" />
+
+  <!-- Icons & Manifest -->
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="./assets/favicon-64.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+
+  <title>Y Grafik — İşler & Ödeme Takip</title>
+  <link rel="stylesheet" href="./styles.css" />
+
+  <!-- PIN Lock Extra Styles (keeps styles.css focused) -->
+  <style>
+    .pin-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: var(--glass-strong);
+      backdrop-filter: saturate(190%) blur(32px);
+      -webkit-backdrop-filter: saturate(190%) blur(32px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: calc(20px + env(safe-area-inset-top, 0px)) 20px calc(24px + env(safe-area-inset-bottom, 0px));
+    }
+    .pin-box {
+      width: 100%;
+      max-width: 310px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      animation: scaleIn 0.22s var(--ease);
+    }
+    .pin-box h2 {
+      margin: 18px 0 4px;
+      font-size: 20px;
+      font-weight: 740;
+      letter-spacing: -0.02em;
+    }
+    .pin-box p {
+      margin: 0 0 22px;
+      font-size: 13px;
+      color: var(--ink-secondary);
+      min-height: 18px;
+    }
+    .pin-dots {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .pin-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border-strong);
+      background: transparent;
+      transition: transform 0.14s var(--ease), background 0.14s ease, border-color 0.14s ease;
+    }
+    .pin-dot.filled {
+      background: var(--ink);
+      border-color: var(--ink);
+      transform: scale(1.1);
+    }
+    .pin-dots.shake {
+      animation: pinShake 0.36s ease;
+    }
+    @keyframes pinShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-10px); }
+      40% { transform: translateX(10px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+    .pin-keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 74px);
+      gap: 14px 18px;
+      justify-content: center;
+    }
+    .pin-key {
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      box-shadow: var(--shadow-xs);
+      color: var(--ink);
+      font-size: 26px;
+      font-weight: 500;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: transform 0.1s ease, background 0.12s ease;
+    }
+    .pin-key:active {
+      transform: scale(0.92);
+      background: var(--surface-hover);
+    }
+    .pin-key.empty {
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+      pointer-events: none;
+    }
+    .pin-key.action {
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+      font-size: 13px;
+      font-weight: 650;
+      color: var(--ink-secondary);
+    }
+    .pin-key.action:active {
+      background: var(--surface-muted);
+    }
+    .pin-hint-btn {
+      margin-top: 22px;
+      border: 0;
+      background: transparent;
+      color: var(--ink-tertiary);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
+    .pin-hint-btn:hover {
+      background: var(--surface-muted);
+      color: var(--ink);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- App Shell -->
+  <div class="app-shell">
+
+    <!-- macOS Desktop Sidebar -->
+    <aside class="sidebar" aria-label="Ana menü">
+      <div class="sidebar-brand">
+        <div class="brand-lockup">
+          <div class="brand-logo-plate">
+            <img src="./assets/logo.png" alt="Y Grafik" />
+          </div>
+          <div class="brand-text">
+            <span class="brand-title">İşler Takip</span>
+            <span class="brand-subtitle">iPhone & Mac</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button type="button" class="side-nav-btn active" data-nav="tasks" onclick="switchTab('tasks')">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="3"/><path stroke-linecap="round" d="M8 2v4M16 2v4M3 9h18M8 14l2.5 2.5L16 11"/></svg>
+          <span>İş Takibi</span>
+        </button>
+        <button type="button" class="side-nav-btn" data-nav="payments" onclick="switchTab('payments')">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path stroke-linecap="round" d="M2.5 10h19M7 15h4"/></svg>
+          <span>Ödemeler</span>
+          <span id="sidebar-pending-badge" class="nav-badge hidden">0</span>
+        </button>
+        <button type="button" class="side-nav-btn" data-nav="clients" onclick="switchTab('clients')">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 7h1.5m-1.5 4h1.5m3-4H15m-1.5 4H15M9 21v-4a1 1 0 011-1h4a1 1 0 011 1v4"/></svg>
+          <span>Firmalar</span>
+        </button>
+        <button type="button" class="side-nav-btn" data-nav="settings" onclick="switchTab('settings')">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15a3 3 0 100-6 3 3 0 000 6z"/><path stroke-linecap="round" stroke-linejoin="round" d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+          <span>Ayarlar</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button type="button" class="btn btn-primary btn-block" onclick="openClientModal()">
+          <svg fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+          <span>Yeni Firma</span>
+        </button>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <button type="button" class="sync-pill local" id="sidebar-sync-pill" onclick="switchTab('settings')" title="Senkronizasyon durumu">
+            <span class="sync-dot"></span>
+            <span class="sync-text">Yerel Mod</span>
+          </button>
+          <button type="button" id="sidebar-lock-btn" class="icon-btn hidden" onclick="lockAppNow()" title="Uygulamayı Kilitle">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path stroke-linecap="round" d="M8 11V8a4 4 0 018 0v3"/></svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- iPhone Mobile Top Header -->
+    <header class="mobile-header">
+      <div class="mobile-header-inner">
+        <div class="brand-lockup">
+          <div class="brand-logo-plate">
+            <img src="./assets/logo.png" alt="Y Grafik" />
+          </div>
+          <div class="brand-text">
+            <span class="brand-title">İşler Takip</span>
+            <span class="brand-subtitle" id="mobile-header-sub">Günlük Plan</span>
+          </div>
+        </div>
+        <div class="mobile-header-actions">
+          <button type="button" class="sync-pill local" id="mobile-sync-pill" onclick="switchTab('settings')">
+            <span class="sync-dot"></span>
+            <span class="sync-text">Yerel</span>
+          </button>
+          <button type="button" id="mobile-lock-btn" class="icon-btn hidden" onclick="lockAppNow()" aria-label="Kilitle">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path stroke-linecap="round" d="M8 11V8a4 4 0 018 0v3"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="app-main">
+
+      <!-- ================================================================
+           TAB 1: İŞ TAKİBİ (Daily & Weekly Görsel / Video)
+           ================================================================ -->
+      <section id="view-tasks" class="page-view stack">
+        <div class="page-header">
+          <div class="page-title-wrap">
+            <h1>İş Takibi</h1>
+            <p id="tasks-header-date">Görsel ve Video paylaşımlarını tek dokunuşla işaretle.</p>
+          </div>
+          <div class="page-actions">
+            <div class="segmented" role="tablist" aria-label="Görünüm">
+              <button type="button" class="seg-btn" id="mode-daily-btn" onclick="setTaskViewMode('daily')">Günlük</button>
+              <button type="button" class="seg-btn" id="mode-weekly-btn" onclick="setTaskViewMode('weekly')">Haftalık</button>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="openWeeksModal()">Haftalar</button>
+          </div>
+        </div>
+
+        <!-- Week Navigation Bar -->
+        <div class="week-bar">
+          <div class="week-nav-group">
+            <button type="button" class="icon-btn" onclick="shiftWeek(-1)" aria-label="Önceki hafta">
+              <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <button type="button" class="week-selector-btn" onclick="openWeeksModal()">
+              <span class="week-kicker" id="week-kicker">Seçili Hafta</span>
+              <span class="week-label-text" id="week-label-text">—</span>
+            </button>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button type="button" class="btn btn-ghost btn-sm" id="jump-today-btn" onclick="jumpToCurrentWeek()">Bugün</button>
+            <button type="button" class="icon-btn" onclick="shiftWeek(1)" aria-label="Sonraki hafta">
+              <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Weekly Summary KPIs -->
+        <div class="stats-strip">
+          <div class="stat-tile">
+            <span class="stat-tile-label">Yapılan Görsel</span>
+            <span class="stat-tile-value tabular" id="stat-g-done" style="color:var(--green);">0</span>
+            <span class="stat-tile-sub" id="stat-g-sub">bu hafta</span>
+          </div>
+          <div class="stat-tile">
+            <span class="stat-tile-label">Yapılan Video</span>
+            <span class="stat-tile-value tabular" id="stat-v-done" style="color:var(--brand);">0</span>
+            <span class="stat-tile-sub" id="stat-v-sub">bu hafta</span>
+          </div>
+          <div class="stat-tile">
+            <span class="stat-tile-label">Bekleyen</span>
+            <span class="stat-tile-value tabular" id="stat-pending" style="color:var(--amber);">0</span>
+            <span class="stat-tile-sub">hazırlanıyor</span>
+          </div>
+          <div class="stat-tile hide-mobile">
+            <span class="stat-tile-label">Aktif Firma</span>
+            <span class="stat-tile-value tabular" id="stat-active-count">0</span>
+            <span class="stat-tile-sub">takip listesinde</span>
+          </div>
+        </div>
+
+        <!-- Upcoming / Overdue Payments Quick Banner (auto-hides when none) -->
+        <div id="tasks-payment-alerts" class="hidden"></div>
+
+        <!-- Search & Filter Toolbar -->
+        <div class="toolbar">
+          <div class="search-box">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+            <input id="task-search" type="search" class="input" placeholder="Firma ara..." oninput="renderTasks()" />
+          </div>
+          <div class="legend no-scrollbar">
+            <span class="legend-item"><span class="legend-dot" style="background:var(--green)"></span>Yapıldı</span>
+            <span class="legend-item"><span class="legend-dot" style="background:var(--amber)"></span>Bekliyor</span>
+            <span class="legend-item"><span class="legend-dot" style="background:var(--red)"></span>Yapılmadı</span>
+            <span class="legend-item"><span class="legend-dot" style="background:var(--border-strong)"></span>Boş</span>
+          </div>
+        </div>
+
+        <div class="chip-row no-scrollbar" id="task-filter-chips">
+          <button type="button" class="chip active" data-tfilter="all" onclick="setTaskFilter('all')">Tüm Aktifler</button>
+          <button type="button" class="chip" data-tfilter="pending" onclick="setTaskFilter('pending')">Bekleyen / Eksik</button>
+          <button type="button" class="chip" data-tfilter="done" onclick="setTaskFilter('done')">İşareti Olanlar</button>
+          <button type="button" class="chip" data-tfilter="empty" onclick="setTaskFilter('empty')">Henüz Paylaşılmayan</button>
+        </div>
+
+        <!-- Daily Day Strip (shown in Daily mode) -->
+        <div id="daily-day-strip" class="day-strip hidden"></div>
+
+        <!-- Tasks Container -->
+        <div id="tasks-container"></div>
+
+        <p style="margin:0;text-align:center;font-size:11.5px;color:var(--ink-tertiary);">
+          İpucu: Tek dokunuş durum değiştirir. <strong>Adet veya not</strong> eklemek için butona basılı tut (Mac'te sağ tıkla veya <span class="code-inline">···</span>).
+        </p>
+      </section>
+
+      <!-- ================================================================
+           TAB 2: ÖDEMELER (Unified Revenue, Net Primary, Partner Shares, History)
+           ================================================================ -->
+      <section id="view-payments" class="page-view stack hidden">
+        <div class="page-header">
+          <div class="page-title-wrap">
+            <h1>Ödemeler</h1>
+            <p>Bana gelen net tutar odaklı, tüm tahsilat ve ortak payları tek ekranda.</p>
+          </div>
+          <div class="page-actions">
+            <div class="month-bar">
+              <button type="button" class="icon-btn" onclick="shiftMonth(-1)" aria-label="Önceki ay">
+                <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+              </button>
+              <span class="month-bar-label" id="payment-month-label">—</span>
+              <button type="button" class="icon-btn" onclick="shiftMonth(1)" aria-label="Sonraki ay">
+                <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hero Finance KPIs (Bana Gelen Net = ASIL) -->
+        <div class="hero-finance-grid">
+          <div class="hero-net-card">
+            <div>
+              <div class="hero-net-kicker">
+                <span>BANA GELEN NET (ASIL)</span>
+                <span id="pay-kpi-percent" class="tabular">0%</span>
+              </div>
+              <div class="hero-net-amount tabular" id="pay-kpi-net-total">0 ₺</div>
+            </div>
+            <div>
+              <div class="hero-progress-track">
+                <div class="hero-progress-fill" id="pay-progress-fill" style="width:0%;"></div>
+              </div>
+              <div class="hero-progress-meta tabular" style="margin-top:7px;">
+                <span>Tahsil: <strong id="pay-kpi-net-paid" style="color:#4ADE80;">0 ₺</strong></span>
+                <span>Kalan: <strong id="pay-kpi-net-pending" style="color:#FCD34D;">0 ₺</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <span class="kpi-label">Anlaşılan Toplam</span>
+            <span class="kpi-value tabular" id="pay-kpi-agreed">0 ₺</span>
+            <span class="kpi-sub" id="pay-kpi-active-sub">0 aktif anlaşma</span>
+          </div>
+
+          <div class="kpi-card">
+            <span class="kpi-label">Pay Verdiğim Toplam</span>
+            <span class="kpi-value tabular" id="pay-kpi-share" style="color:var(--amber);">0 ₺</span>
+            <span class="kpi-sub" id="pay-kpi-share-sub">ödenen: 0 ₺</span>
+          </div>
+        </div>
+
+        <!-- Payment Filter Chips -->
+        <div class="toolbar">
+          <div class="chip-row no-scrollbar" id="payment-filter-chips">
+            <button type="button" class="chip active" data-pfilter="all" onclick="setPaymentFilter('all')">Tümü</button>
+            <button type="button" class="chip" data-pfilter="upcoming" onclick="setPaymentFilter('upcoming')">Yaklaşan (7g)</button>
+            <button type="button" class="chip" data-pfilter="overdue" onclick="setPaymentFilter('overdue')">Geciken</button>
+            <button type="button" class="chip" data-pfilter="pending" onclick="setPaymentFilter('pending')">Bekleyen</button>
+            <button type="button" class="chip" data-pfilter="paid" onclick="setPaymentFilter('paid')">Tahsil Edildi</button>
+            <button type="button" class="chip" data-pfilter="shared" onclick="setPaymentFilter('shared')">Pay Verilenler</button>
+          </div>
+          <div class="search-box" style="max-width:260px;">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+            <input id="payment-search" type="search" class="input" placeholder="Firma veya ortak ara..." oninput="renderPayments()" />
+          </div>
+        </div>
+
+        <!-- Unified Payment Ledger + Partner Payout Summary -->
+        <div class="payments-layout">
+          <div id="payments-list" class="stack"></div>
+          <aside id="partner-summary-panel" class="partner-summary-card"></aside>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           TAB 3: FİRMALAR
+           ================================================================ -->
+      <section id="view-clients" class="page-view stack hidden">
+        <div class="page-header">
+          <div class="page-title-wrap">
+            <h1>Firmalar</h1>
+            <p>Anlaşılan tutar, ortak payı ve sana kalan net tutarı yönet.</p>
+          </div>
+          <div class="page-actions">
+            <button type="button" class="btn btn-primary" onclick="openClientModal()">
+              <svg fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+              <span>Yeni Firma</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="segmented">
+            <button type="button" class="seg-btn active" data-cfilter="active" onclick="setClientFilter('active')">Aktif</button>
+            <button type="button" class="seg-btn" data-cfilter="paused" onclick="setClientFilter('paused')">Ara Verildi</button>
+            <button type="button" class="seg-btn" data-cfilter="passive" onclick="setClientFilter('passive')">Pasif</button>
+          </div>
+          <div class="search-box" style="max-width:280px;">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+            <input id="client-search" type="search" class="input" placeholder="Firma ara..." oninput="renderClients()" />
+          </div>
+        </div>
+
+        <div id="clients-grid" class="clients-grid"></div>
+      </section>
+
+      <!-- ================================================================
+           TAB 4: AYARLAR
+           ================================================================ -->
+      <section id="view-settings" class="page-view stack hidden">
+        <div class="page-header">
+          <div class="page-title-wrap">
+            <h1>Ayarlar</h1>
+            <p>Bulut senkronizasyonu, şifre kilidi, görünüm ve yedekleme.</p>
+          </div>
+        </div>
+
+        <div class="settings-grid">
+
+          <!-- 1. Cloud Sync (iPhone + Mac Realtime Sync) -->
+          <div class="settings-card span-2">
+            <div class="settings-row" style="margin-bottom:8px;">
+              <div>
+                <h2>iPhone & Mac Bulut Senkronizasyonu</h2>
+                <p class="desc" style="margin-bottom:0;">Kendi ücretsiz Supabase hesabını bağlayarak iPhone ve Mac'te aynı veriyi anlık takip et.</p>
+              </div>
+              <span class="pill pill-neutral" id="settings-cloud-badge">Bağlı Değil (Yerel Mod)</span>
+            </div>
+
+            <div id="cloud-disconnected-panel" style="margin-top:14px;">
+              <div class="callout warn" style="margin-bottom:14px;">
+                Şu an <strong>Yerel Mod</strong>dasın. Veriler sadece bu cihazın tarayıcısında tutulur. Telefon ve bilgisayarda aynı veriyi görmek için aşağıdaki Supabase bilgilerini girmen yeterli (adım adım rehber <code>KURULUM.md</code> içinde).
+              </div>
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="sb-url">Supabase Project URL</label>
+                  <input id="sb-url" type="url" class="input" placeholder="https://xxxx.supabase.co" autocomplete="off" />
+                </div>
+                <div class="field">
+                  <label for="sb-key">Supabase Anon (Public) Key</label>
+                  <input id="sb-key" type="password" class="input" placeholder="eyJhbGciOi..." autocomplete="off" />
+                </div>
+              </div>
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="sb-email">E-posta Adresin</label>
+                  <input id="sb-email" type="email" class="input" placeholder="sen@mail.com" autocomplete="username" />
+                </div>
+                <div class="field">
+                  <label for="sb-pass">Şifre</label>
+                  <input id="sb-pass" type="password" class="input" placeholder="••••••••" autocomplete="current-password" />
+                </div>
+              </div>
+              <div class="settings-btn-grid">
+                <button type="button" class="btn btn-primary" onclick="connectAndSignIn()">Bağlan & Giriş Yap</button>
+                <button type="button" class="btn btn-secondary" onclick="connectAndSignUp()">İlk Hesabı Oluştur</button>
+              </div>
+            </div>
+
+            <div id="cloud-connected-panel" class="hidden" style="margin-top:14px;">
+              <div class="callout success" style="margin-bottom:14px;">
+                Bulut senkronizasyonu aktif! Giriş yapılan hesap: <strong id="cloud-user-email">—</strong><br />
+                Son eşitleme: <span id="cloud-last-sync">Henüz yapılmadı</span>
+              </div>
+              <div class="settings-btn-grid">
+                <button type="button" class="btn btn-dark" onclick="manualCloudSync()">Şimdi Eşitle</button>
+                <button type="button" class="btn btn-secondary" onclick="pushLocalToCloud()">Yerel Veriyi Buluta Aktar</button>
+                <button type="button" class="btn btn-danger-soft" onclick="signOutCloud()">Çıkış Yap</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Phone / App PIN Lock -->
+          <div class="settings-card">
+            <div class="settings-row" style="margin-bottom:8px;">
+              <h2>Uygulama Şifresi (PIN)</h2>
+              <span class="pill pill-neutral" id="pin-status-badge">Kapalı</span>
+            </div>
+            <p class="desc">Telefon veya bilgisayarda uygulamayı açarken 4 haneli şifre sorar.</p>
+
+            <div id="pin-off-actions" class="settings-btn-grid">
+              <button type="button" class="btn btn-primary" onclick="openPinSetupModal('create')">4 Haneli Şifre Belirle</button>
+            </div>
+
+            <div id="pin-on-actions" class="hidden">
+              <div class="field">
+                <label for="pin-timeout-select">Otomatik Kilitleme</label>
+                <select id="pin-timeout-select" class="select" onchange="updatePinTimeout(this.value)">
+                  <option value="0">Her arka plandan dönüşte</option>
+                  <option value="60">1 dakika sonra</option>
+                  <option value="300">5 dakika sonra</option>
+                  <option value="900">15 dakika sonra</option>
+                  <option value="manual">Yalnızca manuel kilit / açılışta</option>
+                </select>
+              </div>
+              <div class="settings-btn-grid">
+                <button type="button" class="btn btn-dark" onclick="lockAppNow()">Şimdi Kilitle</button>
+                <button type="button" class="btn btn-secondary" onclick="openPinSetupModal('change')">PIN Değiştir</button>
+                <button type="button" class="btn btn-danger-soft" onclick="confirmRemovePin()">Kaldır</button>
+              </div>
+            </div>
+
+            <p style="margin:12px 0 0;font-size:11.5px;color:var(--ink-tertiary);">
+              Not: PIN kilidi cihazını meraklı gözlerden korur. Asıl bulut veri güvenliği yukarıdaki Supabase şifreli girişidir.
+            </p>
+          </div>
+
+          <!-- 2b. Push Notifications (iPhone & Mac, works even when app is closed) -->
+          <div class="settings-card span-2">
+            <div class="settings-row" style="margin-bottom:8px;">
+              <div>
+                <h2>Ödeme Bildirimleri (Push)</h2>
+                <p class="desc" style="margin-bottom:0;">Uygulama kapalıyken bile iPhone ve Mac ekranına yaklaşan / geciken ödeme bildirimi düşürür.</p>
+              </div>
+              <span class="pill pill-neutral" id="push-status-badge">Kapalı</span>
+            </div>
+
+            <div id="push-ios-hint" class="callout warn hidden" style="margin:12px 0;">
+              <strong>iPhone için önemli:</strong> Push bildirimlerinin çalışması için uygulamayı önce Safari'de <strong>Paylaş &rarr; Ana Ekrana Ekle</strong> ile eklemen ve <strong>ana ekrandaki ikondan</strong> açman gerekir (iOS 16.4+).
+            </div>
+
+            <div class="form-grid-2" style="margin-top:12px;">
+              <div class="field">
+                <label for="push-vapid-key">VAPID Public Key</label>
+                <input id="push-vapid-key" type="text" class="input" placeholder="BEl62iUYgUivxIkv..." autocomplete="off" />
+              </div>
+              <div class="field">
+                <label for="push-remind-days">Kaç Gün Önce Haber Versin?</label>
+                <select id="push-remind-days" class="select" onchange="savePushPrefs()">
+                  <option value="0">Sadece ödeme günü & geciken</option>
+                  <option value="1">1 gün önce</option>
+                  <option value="3" selected>3 gün önce (önerilen)</option>
+                  <option value="5">5 gün önce</option>
+                  <option value="7">7 gün önce</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="settings-btn-grid">
+              <button type="button" class="btn btn-primary" id="push-enable-btn" onclick="enablePushNotifications()">Bildirimleri Aç</button>
+              <button type="button" class="btn btn-secondary hidden" id="push-update-btn" onclick="updatePushSubscription()">Ayarı Güncelle</button>
+              <button type="button" class="btn btn-dark hidden" id="push-test-btn" onclick="sendTestPushNotification()">Test Bildirimi Gönder</button>
+              <button type="button" class="btn btn-danger-soft hidden" id="push-disable-btn" onclick="disablePushNotifications()">Kapat</button>
+            </div>
+
+            <p style="margin:12px 0 0;font-size:11.5px;color:var(--ink-tertiary);">
+              Supabase Edge Function + günlük sabah 10:00 (TR) zamanlaması kurulumu <code>KURULUM.md</code> içinde adım adım yer alır.
+            </p>
+          </div>
+
+          <!-- 3. Appearance (Apple Light / Dark / Auto) -->
+          <div class="settings-card">
+            <h2>Görünüm</h2>
+            <p class="desc">iPhone ve Mac sistem temasıyla otomatik uyum sağlar.</p>
+            <div class="segmented" style="width:100%;display:grid;grid-template-columns:repeat(3,1fr);">
+              <button type="button" class="seg-btn" data-theme-opt="auto" onclick="setTheme('auto')">Sistem</button>
+              <button type="button" class="seg-btn" data-theme-opt="light" onclick="setTheme('light')">Açık</button>
+              <button type="button" class="seg-btn" data-theme-opt="dark" onclick="setTheme('dark')">Koyu</button>
+            </div>
+            <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;">
+              <div>
+                <div style="font-size:13.5px;font-weight:660;">Y Grafik Orijinal Logo</div>
+                <div style="font-size:12px;color:var(--ink-tertiary);">Apple Ana Ekran ikonu olarak hazır</div>
+              </div>
+              <div class="brand-logo-plate">
+                <img src="./assets/logo.png" alt="Y Grafik Logo" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. Backup & Reports -->
+          <div class="settings-card">
+            <h2>Yedekleme & Raporlar</h2>
+            <p class="desc">Tam JSON yedeğini indir/yükle veya hem ödeme hem haftalık G/V özet CSV raporu al.</p>
+            <div class="settings-btn-grid">
+              <button type="button" class="btn btn-dark" onclick="exportJSON()">JSON Yedek İndir</button>
+              <label class="btn btn-secondary" style="cursor:pointer;">
+                JSON Yedek Yükle
+                <input type="file" accept=".json,application/json" class="hidden" onchange="importJSON(event)" />
+              </label>
+              <button type="button" class="btn btn-success btn-block" onclick="exportPaymentsCSV()">Ödemeler Raporu (CSV / Excel)</button>
+              <button type="button" class="btn btn-soft btn-block" onclick="exportTasksCSV()">Seçili Hafta G/V Özeti (CSV / Excel)</button>
+            </div>
+          </div>
+
+          <!-- 5. Apple Home Screen Tip -->
+          <div class="settings-card">
+            <h2>Apple Cihazlara Ekleme</h2>
+            <p class="desc">Uygulama hem iPhone hem Mac'te tam ekran mobil/masaüstü uygulama gibi çalışır.</p>
+            <div class="callout">
+              <strong>iPhone:</strong> Safari &rarr; Paylaş simgesi &rarr; <strong>Ana Ekrana Ekle</strong>.<br />
+              <strong>Mac:</strong> Safari &rarr; Dosya &rarr; <strong>Dock'a Ekle</strong> (veya Chrome adres çubuğundaki yükle simgesi).
+            </div>
+          </div>
+
+          <!-- 6. Danger Zone -->
+          <div class="danger-zone span-2">
+            <div class="settings-row">
+              <div>
+                <h2 style="margin:0 0 3px;font-size:15px;font-weight:720;color:var(--red-ink);">Yerel Verileri Sıfırla</h2>
+                <p style="margin:0;font-size:12.5px;color:var(--red-ink);opacity:0.85;">Örnek demo verisini geri yükler veya yerel listeyi tamamen temizler. Buluttaki veriyi etkilemez.</p>
+              </div>
+              <div class="settings-btn-grid">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="confirmLoadDemo()">Örnek Veri Yükle</button>
+                <button type="button" class="btn btn-danger-soft btn-sm" onclick="confirmClearLocal()">Tümünü Temizle</button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+    </main>
+
+    <!-- iPhone Floating Bottom Tab Bar -->
+    <nav class="bottom-tab-bar" aria-label="Alt menü">
+      <button type="button" class="tab-btn active" data-nav="tasks" onclick="switchTab('tasks')">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="3"/><path stroke-linecap="round" d="M8 2v4M16 2v4M3 9h18M8 14l2.5 2.5L16 11"/></svg>
+        <span>İş Takibi</span>
+      </button>
+      <button type="button" class="tab-btn" data-nav="payments" onclick="switchTab('payments')">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path stroke-linecap="round" d="M2.5 10h19M7 15h4"/></svg>
+        <span>Ödemeler</span>
+      </button>
+      <button type="button" class="tab-btn" data-nav="clients" onclick="switchTab('clients')">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 7h1.5m-1.5 4h1.5m3-4H15m-1.5 4H15"/></svg>
+        <span>Firmalar</span>
+      </button>
+      <button type="button" class="tab-btn" data-nav="settings" onclick="switchTab('settings')">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15a3 3 0 100-6 3 3 0 000 6z"/><path stroke-linecap="round" stroke-linejoin="round" d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+        <span>Ayarlar</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ====================================================================
+       CLOUD AUTH SCREEN (Shown when Supabase configured but signed out)
+       ==================================================================== -->
+  <div id="auth-overlay" class="auth-overlay hidden">
+    <div class="auth-card">
+      <div class="brand-logo-plate lg" style="margin:0 auto;">
+        <img src="./assets/logo.png" alt="Y Grafik" />
+      </div>
+      <h1>Y Grafik'e Giriş</h1>
+      <p>iPhone ve Mac verilerini güvenle eşitlemek için giriş yap.</p>
+      <form class="auth-form" onsubmit="handleAuthOverlayLogin(event)">
+        <div class="field" style="margin-bottom:0;">
+          <label for="auth-email">E-posta</label>
+          <input id="auth-email" type="email" required class="input" placeholder="sen@mail.com" autocomplete="username" />
+        </div>
+        <div class="field" style="margin-bottom:4px;">
+          <label for="auth-password">Şifre</label>
+          <input id="auth-password" type="password" required class="input" placeholder="••••••••" autocomplete="current-password" />
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg btn-block">Giriş Yap</button>
+        <button type="button" class="btn btn-ghost btn-sm btn-block" onclick="switchToLocalModeFromAuth()">Yerel Moda Geç (Bulut Bağlantısını Kaldır)</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       iOS-STYLE PIN LOCK SCREEN
+       ==================================================================== -->
+  <div id="pin-overlay" class="pin-overlay hidden" role="dialog" aria-modal="true" aria-label="Şifre Kilidi">
+    <div class="pin-box">
+      <div class="brand-logo-plate lg">
+        <img src="./assets/logo.png" alt="Y Grafik" />
+      </div>
+      <h2 id="pin-title">Şifre Gir</h2>
+      <p id="pin-subtitle">Devam etmek için 4 haneli PIN kodunu gir</p>
+
+      <div class="pin-dots" id="pin-dots">
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+      </div>
+
+      <div class="pin-keypad">
+        <button type="button" class="pin-key" onclick="pinPress('1')">1</button>
+        <button type="button" class="pin-key" onclick="pinPress('2')">2</button>
+        <button type="button" class="pin-key" onclick="pinPress('3')">3</button>
+        <button type="button" class="pin-key" onclick="pinPress('4')">4</button>
+        <button type="button" class="pin-key" onclick="pinPress('5')">5</button>
+        <button type="button" class="pin-key" onclick="pinPress('6')">6</button>
+        <button type="button" class="pin-key" onclick="pinPress('7')">7</button>
+        <button type="button" class="pin-key" onclick="pinPress('8')">8</button>
+        <button type="button" class="pin-key" onclick="pinPress('9')">9</button>
+        <button type="button" class="pin-key action" id="pin-cancel-btn" onclick="pinCancelSetup()">İptal</button>
+        <button type="button" class="pin-key" onclick="pinPress('0')">0</button>
+        <button type="button" class="pin-key action" onclick="pinBackspace()" aria-label="Sil">Sil</button>
+      </div>
+
+      <button type="button" id="pin-forgot-btn" class="pin-hint-btn hidden" onclick="forgotPinAction()">Şifremi unuttum</button>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL: Client Create / Edit (with Agreed / Partner Share / Net)
+       ==================================================================== -->
+  <div id="client-modal" class="modal-backdrop hidden" onclick="handleBackdropClick(event, 'client-modal')">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-head">
+        <h3 id="client-modal-title">Yeni Firma</h3>
+        <button type="button" class="icon-btn" onclick="closeModal('client-modal')" aria-label="Kapat">
+          <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+
+      <form id="client-form" onsubmit="saveClient(event)">
+        <input type="hidden" id="cf-id" />
+        <div class="field">
+          <label for="cf-name">Firma Adı *</label>
+          <input id="cf-name" type="text" required class="input" placeholder="Örn: Mavi Kafe" />
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="cf-agreed">Anlaşılan Tutar (₺)</label>
+            <input id="cf-agreed" type="number" min="0" step="100" class="input tabular" placeholder="20000" oninput="updateNetPreview()" />
+          </div>
+          <div class="field">
+            <label for="cf-share">Pay Verdiğim (₺)</label>
+            <input id="cf-share" type="number" min="0" step="100" class="input tabular" placeholder="0" oninput="updateNetPreview()" />
+          </div>
+        </div>
+
+        <div class="net-preview-box">
+          <span class="label">Bana Gelen Net (Asıl Tutar)</span>
+          <span class="val tabular" id="cf-net-preview">0 ₺</span>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="cf-partner">Pay Verilen Kişi</label>
+            <input id="cf-partner" type="text" class="input" placeholder="Örn: Ortak adı" list="partner-suggestions" />
+            <datalist id="partner-suggestions"></datalist>
+          </div>
+          <div class="field">
+            <label for="cf-payday">Ödeme Günü (1-31)</label>
+            <input id="cf-payday" type="number" min="1" max="31" class="input tabular" placeholder="Esnek için boş bırak" />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="cf-date">Anlaşma Tarihi</label>
+            <input id="cf-date" type="text" class="input" placeholder="13.01.2026" />
+          </div>
+          <div class="field">
+            <label for="cf-status">Durum</label>
+            <select id="cf-status" class="select">
+              <option value="active">Aktif</option>
+              <option value="paused">Ara Verildi</option>
+              <option value="passive">Pasif / Bitti</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="cf-note">Not / Anlaşma Detayı</label>
+          <textarea id="cf-note" class="textarea" placeholder="Sözleşme yenileme zamanı, özel koşullar..."></textarea>
+        </div>
+
+        <div class="form-grid-2" style="margin-top:8px;">
+          <button type="button" class="btn btn-soft" onclick="closeModal('client-modal')">Vazgeç</button>
+          <button type="submit" class="btn btn-primary">Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL: Task Detail (Status, Count/Adet, Note)
+       ==================================================================== -->
+  <div id="task-detail-modal" class="modal-backdrop hidden" onclick="handleBackdropClick(event, 'task-detail-modal')">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-head">
+        <div>
+          <h3 id="td-title">Paylaşım Detayı</h3>
+          <div id="td-subtitle" style="font-size:12px;color:var(--ink-tertiary);margin-top:2px;"></div>
+        </div>
+        <button type="button" class="icon-btn" onclick="closeModal('task-detail-modal')" aria-label="Kapat">
+          <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+
+      <div class="field">
+        <label>Durum</label>
+        <div class="status-picker" id="td-status-picker">
+          <button type="button" class="status-pick-btn" data-st="" onclick="selectTdStatus('')">Boş</button>
+          <button type="button" class="status-pick-btn" data-st="done" onclick="selectTdStatus('done')">Yapıldı</button>
+          <button type="button" class="status-pick-btn" data-st="pending" onclick="selectTdStatus('pending')">Bekliyor</button>
+          <button type="button" class="status-pick-btn" data-st="missed" onclick="selectTdStatus('missed')">Yapılmadı</button>
+        </div>
+      </div>
+
+      <div class="field" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+        <div>
+          <label style="margin:0;">Adet</label>
+          <span style="font-size:11.5px;color:var(--ink-tertiary);">Aynı gün birden fazla paylaşım için</span>
+        </div>
+        <div class="stepper">
+          <button type="button" onclick="adjustTdCount(-1)">−</button>
+          <span id="td-count-val" class="tabular">1</span>
+          <button type="button" onclick="adjustTdCount(1)">+</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="td-note">Kısa Not</label>
+        <input id="td-note" type="text" class="input" placeholder="Örn: Yılbaşı Reels, Story seti, revize bekliyor..." />
+      </div>
+
+      <div class="form-grid-2" style="margin-top:8px;">
+        <button type="button" class="btn btn-soft" onclick="closeModal('task-detail-modal')">İptal</button>
+        <button type="button" class="btn btn-primary" onclick="saveTaskDetail()">Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL: Weeks Manager (List, Create Mon-snapped, Delete)
+       ==================================================================== -->
+  <div id="weeks-modal" class="modal-backdrop hidden" onclick="handleBackdropClick(event, 'weeks-modal')">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-head">
+        <h3>Haftalar</h3>
+        <button type="button" class="icon-btn" onclick="closeModal('weeks-modal')" aria-label="Kapat">
+          <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+
+      <div class="field">
+        <label for="new-week-date">Yeni Hafta Ekle (otomatik Pazartesi'ye hizalanır)</label>
+        <div style="display:flex;gap:8px;">
+          <input id="new-week-date" type="date" class="input" />
+          <button type="button" class="btn btn-dark" onclick="addNewWeek()">Ekle</button>
+        </div>
+      </div>
+
+      <div style="margin-top:14px;max-height:300px;overflow-y:auto;" id="weeks-list-container"></div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL: Payment Note / Override Edit
+       ==================================================================== -->
+  <div id="payment-edit-modal" class="modal-backdrop hidden" onclick="handleBackdropClick(event, 'payment-edit-modal')">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-head">
+        <div>
+          <h3 id="pe-title">Ödeme Detayı</h3>
+          <div id="pe-subtitle" style="font-size:12px;color:var(--ink-tertiary);"></div>
+        </div>
+        <button type="button" class="icon-btn" onclick="closeModal('payment-edit-modal')" aria-label="Kapat">
+          <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="field">
+        <label for="pe-note">Bu Aya Özel Ödeme Notu</label>
+        <input id="pe-note" type="text" class="input" placeholder="Örn: EFT ile 12 Ocak'ta geldi, yarısı ödendi..." />
+      </div>
+      <div class="form-grid-2">
+        <button type="button" class="btn btn-soft" onclick="closeModal('payment-edit-modal')">İptal</button>
+        <button type="button" class="btn btn-primary" onclick="savePaymentNote()">Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL: Confirm Dialog
+       ==================================================================== -->
+  <div id="confirm-modal" class="modal-backdrop hidden" onclick="handleBackdropClick(event, 'confirm-modal')">
+    <div class="modal-sheet" style="max-width:360px;">
+      <div class="sheet-handle"></div>
+      <h3 id="confirm-title" style="margin:0 0 6px;font-size:17px;font-weight:740;">Emin misin?</h3>
+      <p id="confirm-desc" style="margin:0 0 18px;font-size:13.5px;color:var(--ink-secondary);"></p>
+      <div class="form-grid-2">
+        <button type="button" class="btn btn-soft" onclick="closeModal('confirm-modal')">Vazgeç</button>
+        <button id="confirm-ok-btn" type="button" class="btn btn-primary">Onayla</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="./sync.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
