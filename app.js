@@ -554,6 +554,32 @@ async function handleAuthOverlayLogin(e) {
   }
 }
 
+async function handleAuthOverlaySignUp() {
+  const email = document.getElementById('auth-email').value.trim();
+  const pass = document.getElementById('auth-password').value;
+  if (!email || !pass) {
+    showToast('E-posta ve en az 6 karakterli şifre gir.');
+    return;
+  }
+  try {
+    const data = await YGSync.signUp(email, pass);
+    if (data.access_token) {
+      document.getElementById('auth-password').value = '';
+      const res = await YGSync.pull();
+      if (res.status === 'empty') {
+        await YGSync.push(appData);
+      }
+      updateSyncUI('synced', 'Senkronize');
+      renderAll();
+      showToast('Hesabın oluşturuldu ve senkronizasyon başladı!');
+    } else {
+      showToast('Doğrulama e-postanı kontrol et, sonra Giriş Yap.');
+    }
+  } catch (err) {
+    showToast(err.message || 'Hesap oluşturulamadı.');
+  }
+}
+
 function switchToLocalModeFromAuth() {
   openConfirmModal(
     'Yerel Moda Geç',
@@ -2119,12 +2145,14 @@ const PUSH_PREFS_KEY = 'ygrafik_push_prefs_v2';
 function getPushPrefs() {
   try {
     const p = JSON.parse(localStorage.getItem(PUSH_PREFS_KEY) || '{}');
+    const defaultKey = (window.YG_PUBLIC_DEFAULTS && window.YG_PUBLIC_DEFAULTS.vapidPublicKey) || '';
     return {
-      vapidPublicKey: String(p.vapidPublicKey || '').trim(),
+      vapidPublicKey: String(p.vapidPublicKey || defaultKey).trim(),
       remindDays: Number.isFinite(Number(p.remindDays)) ? Number(p.remindDays) : 3
     };
   } catch {
-    return { vapidPublicKey: '', remindDays: 3 };
+    const defaultKey = (window.YG_PUBLIC_DEFAULTS && window.YG_PUBLIC_DEFAULTS.vapidPublicKey) || '';
+    return { vapidPublicKey: defaultKey, remindDays: 3 };
   }
 }
 

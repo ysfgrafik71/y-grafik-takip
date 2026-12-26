@@ -23,12 +23,26 @@
     return String(url || '').trim().replace(/\/+$/, '');
   }
 
+  const DEFAULT_CLOUD_CONFIG = {
+    url: 'https://irwbwjtbhuqglfulufxs.supabase.co',
+    anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imlyd2J3anRiaHVxZ2xmdWx1ZnhzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgyOTU5MzYsImV4cCI6MjExMzg3MTkzNn0.Y3RzQkBr3sU_Bv4okV0Z7B8xmZyAR_KLVZtcUIk0Wg4'
+  };
+  const DEFAULT_VAPID_PUBLIC_KEY = 'BITlSsIK15A8sqzudpVjMZw1AFN9-eZST8EIZca7iJ4DzKoKdKLuBCGo-lc1TZOltKg1EbBo0RiaKF38Kk0g4Fs';
+  window.YG_PUBLIC_DEFAULTS = {
+    supabaseUrl: DEFAULT_CLOUD_CONFIG.url,
+    vapidPublicKey: DEFAULT_VAPID_PUBLIC_KEY
+  };
+
   function loadConfig() {
     try {
       const raw = localStorage.getItem(CFG_KEY);
       config = raw ? JSON.parse(raw) : null;
-      if (config && (!config.url || !config.anonKey)) config = null;
-    } catch { config = null; }
+      if (config && config.disabled === true) {
+        config = null;
+      } else if (!config || !config.url || !config.anonKey) {
+        config = { ...DEFAULT_CLOUD_CONFIG };
+      }
+    } catch { config = { ...DEFAULT_CLOUD_CONFIG }; }
     try {
       const s = localStorage.getItem(SESSION_KEY);
       session = s ? JSON.parse(s) : null;
@@ -68,7 +82,7 @@
     session = null;
     dirtyLocal = false;
     lastKnownRemoteUpdatedAt = null;
-    localStorage.removeItem(CFG_KEY);
+    localStorage.setItem(CFG_KEY, JSON.stringify({ disabled: true }));
     localStorage.removeItem(SESSION_KEY);
     onStatusChange('local', 'Yerel Mod');
   }
